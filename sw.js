@@ -1,4 +1,4 @@
-const CACHE_NAME = "uovt-gpa-v10";
+const CACHE_NAME = "uovt-gpa-v11-icon";
 const ASSETS_TO_CACHE = [
     "./",
     "./index.html",
@@ -8,6 +8,8 @@ const ASSETS_TO_CACHE = [
     "./legacy-categories.js",
     "./academic.js",
     "./manifest.json",
+    "./icon-192-v241.png",
+    "./icon-512-v241.png",
     "./icon-192.png",
     "./icon-512.png"
 ];
