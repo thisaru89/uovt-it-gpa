@@ -1,9 +1,12 @@
-const CACHE_NAME = "uovt-gpa-v1";
+const CACHE_NAME = "uovt-gpa-v10";
 const ASSETS_TO_CACHE = [
     "./",
     "./index.html",
     "./style.css",
     "./script.js",
+    "./junior.js",
+    "./legacy-categories.js",
+    "./academic.js",
     "./manifest.json",
     "./icon-192.png",
     "./icon-512.png"
@@ -18,10 +21,18 @@ self.addEventListener("install", (e) => {
     );
 });
 
+// Remove outdated app caches once the new worker activates.
+self.addEventListener("activate", (e) => {
+    e.waitUntil(caches.keys().then(keys => Promise.all(
+        keys.filter(key => key.startsWith("uovt-gpa-") && key !== CACHE_NAME)
+            .map(key => caches.delete(key))
+    )));
+});
+
 // Fetch Request (Offline Capability)
 self.addEventListener("fetch", (e) => {
     e.respondWith(
-        caches.match(e.request).then((response) => {
+        caches.open(CACHE_NAME).then(cache => cache.match(e.request)).then((response) => {
             return response || fetch(e.request);
         })
     );
