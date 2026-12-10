@@ -4,7 +4,7 @@ const commonY1 = {
     sem2: [ {c:"IT202011",n:"Operating Systems",cr:2,t:"GPA"}, {c:"IT203021",n:"Mathematics for ICT II",cr:3,t:"GPA"}, {c:"IT203031",n:"Computer Architecture",cr:3,t:"GPA"}, {c:"IT204041",n:"Data Structures and Algorithms",cr:4,t:"GPA"}, {c:"IT206051",n:"Database Systems and Programming",cr:6,t:"GPA"}, {c:"IT204061",n:"Visual Programming I",cr:4,t:"GPA"}, {c:"IT206071",n:"Web Programming",cr:6,t:"GPA"}, {c:"IT203081",n:"Computer Networks",cr:3,t:"GPA"}, {c:"LS203111",n:"Communication Skills in English II",cr:3,t:"NG"} ]
 };
 
-const curric = {
+const legacyCurric = {
     software: { ...commonY1,
         sem3: [ {c:"IT304011",n:"Web Technology and Applications",cr:4,t:"GPA"}, {c:"IT304021",n:"Platform Independent Programming",cr:4,t:"GPA"}, {c:"IT306031",n:"Visual Programming II",cr:6,t:"GPA"}, {c:"IT306041",n:"Software Architectures and Design",cr:6,t:"GPA"}, {c:"IT304051",n:"Software Deployment and Evolution",cr:4,t:"GPA"}, {c:"IT304061",n:"Database Implementation",cr:4,t:"GPA"}, {c:"MS304121",n:"Entrepreneurship Development and Management",cr:4,t:"GPA"}, {c:"IT302160",n:"Psychology",cr:2,t:"NG"}, {c:"IT302170",n:"Soft Skills and Personal development",cr:2,t:"NG"} ],
         sem4: [ {c:"IT404010",n:"Mobile Application Development",cr:4,t:"GPA"}, {c:"IT404020",n:"Cloud Based Application Development",cr:4,t:"GPA"}, {c:"IT402030",n:"Human Computer Interaction",cr:2,t:"GPA"}, {c:"IT404041",n:"Real-Time Programming",cr:4,t:"GPA"}, {c:"IT406051",n:"Software Testing and Reliability",cr:6,t:"GPA"}, {c:"IT403061",n:"Enterprise System Technologies and Architectures",cr:3,t:"GPA"}, {c:"IT402070",n:"UX Engineering",cr:2,t:"GPA"}, {c:"MS403130",n:"Research Methodology",cr:3,t:"GPA"}, {c:"IT402170",n:"Meditation & Stress Management",cr:2,t:"NG"}, {c:"EE402911",n:"Energy Management in IT Environment",cr:2,t:"NG"} ],
@@ -27,23 +27,81 @@ const curric = {
 const pts = {"A+":4.0,"A":4.0,"A-":3.7,"B+":3.3,"B":3.0,"B-":2.7,"C+":2.3,"C":2.0,"C-":1.7,"D+":1.3,"D":1.0,"E":0,"F":0};
 
 // --- STATE MANAGEMENT ---
+const batchOptions = ['21/22','22/23','23/24','24/25','25/26'];
+let batch = '23/24';
+let curric = legacyCurric;
+const isJunior = () => ['24/25','25/26'].includes(batch);
+const degreeNames = () => isJunior() ? {
+    software:['Software and Intelligent Systems','SIS'],
+    network:['Computer Networks and Cloud Security','CNCS'],
+    multimedia:['Web and Creative Media','WCM']
+} : {
+    software:['Software Technology','SOF'],
+    network:['Network Technology','NET'],
+    multimedia:['Multimedia & Web Technology','MMW']
+};
+// Legacy batches share their existing curriculum and storage. Each junior batch
+// has separate data so overlapping module codes cannot overwrite results.
+const batchKey = key => isJunior() ? key + '_' + batch.replace('/','-') : key;
+function loadBatch() {
+    curric = isJunior() ? juniorCurric : legacyCurric;
+    const fresh = factory => ({software:factory(),network:factory(),multimedia:factory()});
+    const read = (key, factory) => {
+        try { return JSON.parse(localStorage.getItem(batchKey(key))) || fresh(factory); }
+        catch { return fresh(factory); }
+    };
+    db = read('uovt_final_db', emptySem);
+    ignoreDB = read('uovt_ign', emptySem);
+    customDB = read('uovt_custom', emptySemArr);
+    deg = localStorage.getItem(batchKey('uovt_deg')) || 'software';
+    if (!curric[deg]) deg = 'software';
+    const select = document.getElementById('degSelect');
+    select.innerHTML = Object.entries(degreeNames()).map(([key,[name]])=>`<option value="${key}">${name}</option>`).join('');
+    select.value = deg;
+    document.getElementById('batchSelect').value = batch;
+    document.getElementById('batch-display').innerText = batch + ' · ' + (isJunior()?'2025 curriculum':'Legacy curriculum');
+}
+function switchBatch() {
+    const next = document.getElementById('batchSelect').value;
+    if (!batchOptions.includes(next)) return;
+    batch = next;
+    localStorage.setItem('uovt_batch', batch);
+    loadBatch(); applyTheme(); renderAll();
+}
 let deg = "software";
 let db = { software: emptySem(), network: emptySem(), multimedia: emptySem() };
 let ignoreDB = { software: emptySem(), network: emptySem(), multimedia: emptySem() };
 let customDB = { software: emptySemArr(), network: emptySemArr(), multimedia: emptySemArr() }; // Store arrays for custom subs
 let c1, c2;
+let activeView = 'dash';
+const rendered = new Set();
+const collapsed = new Set();
+let toastTimer;
+const colorScheme = window.matchMedia('(prefers-color-scheme: dark)');
+let themeMode = localStorage.getItem('uovt_theme') || 'system';
+function setTheme(mode, redraw=true) {
+    themeMode = ['system','light','dark'].includes(mode) ? mode : 'system';
+    localStorage.setItem('uovt_theme',themeMode);
+    const dark = themeMode === 'dark' || (themeMode === 'system' && colorScheme.matches);
+    if (dark) document.body.setAttribute('data-theme','dark');
+    else document.body.removeAttribute('data-theme');
+    document.getElementById('themeSelect').value = themeMode;
+    document.getElementById('themeToggle').innerHTML = '<i class="ph ph-' + (dark?'sun':'moon') + '"></i>';
+    if (typeof Chart !== 'undefined') {
+        Chart.defaults.color = dark?'#a5b4c8':'#64748b';
+        Chart.defaults.borderColor = dark?'rgba(255,255,255,.09)':'rgba(15,23,42,.08)';
+    }
+    setAccent(localStorage.getItem("uovt_accent")||"degree",false);
+    if(redraw) updateDash();
+}
+colorScheme.addEventListener?.('change',()=>{if(themeMode==='system') setTheme('system');});
+
 
 function init() {
-    if(localStorage.getItem('uovt_theme') === 'dark') {
-        document.body.setAttribute('data-theme', 'dark');
-        Chart.defaults.color = '#94a3b8';
-    }
-    if(localStorage.getItem('uovt_final_db')) db = JSON.parse(localStorage.getItem('uovt_final_db'));
-    if(localStorage.getItem('uovt_ign')) ignoreDB = JSON.parse(localStorage.getItem('uovt_ign'));
-    if(localStorage.getItem('uovt_custom')) customDB = JSON.parse(localStorage.getItem('uovt_custom')); // Load Custom Subjects
-    if(localStorage.getItem('uovt_deg')) deg = localStorage.getItem('uovt_deg');
-    
-    document.getElementById('degSelect').value = deg;
+    setTheme(themeMode,false);
+    const savedBatch = localStorage.getItem('uovt_batch');
+    if (batchOptions.includes(savedBatch)) batch = savedBatch;
+    loadBatch();
     if(localStorage.getItem('uovt_prof')) {
         const p = JSON.parse(localStorage.getItem('uovt_prof'));
         document.getElementById('profName').value = p.name;
@@ -51,24 +109,21 @@ function init() {
     }
 
     applyTheme();
+    welcome();
     renderAll();
+    if(!localStorage.getItem('uovt_onboarded')&&!localStorage.getItem('uovt_prof')&&!localStorage.getItem('uovt_final_db')&&!savedBatch) showOnboarding();
 }
 
 function emptySem() { return {sem1:{},sem2:{},sem3:{},sem4:{},sem5:{},sem6:{}}; }
 function emptySemArr() { return {sem1:[],sem2:[],sem3:[],sem4:[],sem5:[],sem6:[]}; } // Structure for custom subs
 
-function switchDegree() { deg = document.getElementById('degSelect').value; localStorage.setItem('uovt_deg', deg); applyTheme(); renderAll(); }
+function switchDegree() { deg = document.getElementById('degSelect').value; localStorage.setItem(batchKey('uovt_deg'), deg); applyTheme(); renderAll(); }
 function applyTheme() {
     document.body.removeAttribute('data-degree');
     if(deg!=='software') document.body.setAttribute('data-degree',deg);
     
     // මෙන්න මෙතන නම වෙනස් කළා "IT" කෑල්ල එකතු කරලා
-    const titles = {
-        software: 'UOVT IT Result Manager (SOF)', 
-        network: 'UOVT IT Result Manager (NET)', 
-        multimedia: 'UOVT IT Result Manager (MMW)'
-    };
-    document.getElementById('brand-text').innerText = titles[deg];
+    document.getElementById('brand-text').innerText = 'UOVT FICT Result Manager (' + degreeNames()[deg][1] + ')';
 }
 
 // Helper to get ALL subjects (Static + Custom)
@@ -84,24 +139,44 @@ function getAllSubjects(sem) {
     return [...staticSubs, ...taggedCustom];
 }
 
-function renderAll() { Object.keys(curric[deg]).forEach(sem => renderSem(sem)); updateDash(); }
+function renderAll() {
+    rendered.clear();
+    Object.keys(curric[deg]).forEach(sem => { document.getElementById('cont-'+sem).innerHTML=''; });
+    renderActiveYear();
+    updateDash();
+}
+function renderActiveYear() {
+    if (!/^year[1-3]$/.test(activeView)) return;
+    const y=Number(activeView.slice(-1));
+    for(const sem of ['sem'+(y*2-1),'sem'+(y*2)]) if(!rendered.has(sem)) renderSem(sem);
+}
+function toggleSemester(sem) {
+    const body=document.getElementById('body-'+sem), btn=document.getElementById('toggle-'+sem);
+    const hide=!body.hidden;
+    body.hidden=hide;
+    if(hide) collapsed.add(sem); else collapsed.delete(sem);
+    btn.setAttribute('aria-expanded',String(!hide));
+    btn.querySelector('i').className='ph ph-caret-'+(hide?'down':'up');
+}
+
 
 function renderSem(sem) {
     const el = document.getElementById(`cont-${sem}`);
     if(!el) return;
     
     const allSubs = getAllSubjects(sem);
+    rendered.add(sem);
 
     let h = `<div class="glass-card">
         <div style="display:flex;justify-content:space-between;margin-bottom:10px;">
-            <strong style="text-transform:uppercase;color:var(--text-sub);">${sem}</strong>
+            <button class="semester-toggle" id="toggle-${sem}" aria-expanded="${!collapsed.has(sem)}" aria-controls="body-${sem}" onclick="toggleSemester('${sem}')">Semester ${sem.slice(-1)} <i class="ph ph-caret-${collapsed.has(sem)?"down":"up"}"></i></button>
             <div style="display:flex;gap:10px;align-items:center;">
                 <span id="sgpa-${sem}" style="color:var(--primary);font-weight:700;">SGPA: 0.00</span>
                 <button class="btn-icon" onclick="resetSem('${sem}')" style="font-size:0.7rem;padding:3px 8px;">Reset</button>
             </div>
         </div>
-        <div class="table-wrapper">
-            <table>
+        <div id="body-${sem}" ${collapsed.has(sem)?"hidden":""}><div class="table-wrapper">
+            <table class="module-table">
                 <thead><tr><th width="30"></th><th>Module</th><th width="50" style="text-align:center;">Cr</th><th width="100">Grade</th></tr></thead>
                 <tbody>`;
     
@@ -120,16 +195,16 @@ function renderSem(sem) {
         h += `<tr class="${isIgnored ? 'row-disabled' : ''}">
             <td>
                 <label class="check-container">
-                    <input type="checkbox" class="check-input" onchange="toggleIgnore('${sem}','${s.c}')" ${!isIgnored ? 'checked' : ''}>
+                    <input type="checkbox" class="check-input" onchange="toggleIgnore('${sem}','${s.c}',this)" ${!isIgnored ? 'checked' : ''}>
                     <div class="check-box"><i class="ph ph-check" style="font-size:12px;"></i></div>
                 </label>
             </td>
             <td>
                 <b>${s.n}</b> ${delBtn}<br>
-                <small>${s.c}</small>
+                <small>${s.c} · ${s.t === "NG" ? "Non-GPA" : "GPA"}${s.category === "E" ? " · Elective" : ""}</small>
             </td>
             <td style="text-align:center;"><span class="cr-badge">${s.cr}</span></td>
-            <td><select class="grade-in" onchange="save('${sem}','${s.c}',this.value)" style="${g?'border-color:var(--primary);color:var(--primary);':''}" ${isIgnored ? 'disabled' : ''}>
+            <td><select class="grade-in" onchange="save('${sem}','${s.c}',this.value,this)" style="${g?'border-color:var(--primary);color:var(--primary);':''}" ${isIgnored ? 'disabled' : ''}>
                 <option value="">-</option>${Object.keys(pts).map(k=>`<option value="${k}" ${g===k?'selected':''}>${k}</option>`).join('')}
             </select></td>
         </tr>`;
@@ -138,7 +213,7 @@ function renderSem(sem) {
     // Add "Add Module" button at the bottom of the table
     h += `</tbody></table></div>
         <button class="btn-icon full-width mt-20" onclick="openAddModal('${sem}')" style="border-style:dashed; opacity:0.7;">+ Add Module</button>
-    </div>`;
+    </div></div>`;
     
     el.innerHTML = h;
 }
@@ -170,7 +245,7 @@ function saveNewSubject() {
     if(!customDB[deg]) customDB[deg] = emptySemArr();
     customDB[deg][sem].push({c:code, n:name, cr:cr, t:type});
     
-    localStorage.setItem('uovt_custom', JSON.stringify(customDB));
+    localStorage.setItem(batchKey('uovt_custom'), JSON.stringify(customDB));
     closeAddModal();
     renderSem(sem);
     updateDash();
@@ -182,34 +257,41 @@ function deleteCustomSubject(sem, code) {
     
     // Remove from custom DB
     customDB[deg][sem] = customDB[deg][sem].filter(s => s.c !== code);
-    localStorage.setItem('uovt_custom', JSON.stringify(customDB));
+    localStorage.setItem(batchKey('uovt_custom'), JSON.stringify(customDB));
     
     // Also clean up any grades saved for this subject
     if(db[deg][sem][code]) delete db[deg][sem][code];
-    localStorage.setItem('uovt_final_db', JSON.stringify(db));
+    localStorage.setItem(batchKey('uovt_final_db'), JSON.stringify(db));
 
     renderSem(sem);
     updateDash();
     showToast("Subject Deleted");
 }
 
-function toggleIgnore(sem, code) {
+function toggleIgnore(sem, code, input) {
     if(!ignoreDB[deg][sem]) ignoreDB[deg][sem] = {};
     const current = ignoreDB[deg][sem][code] === true;
     ignoreDB[deg][sem][code] = !current;
-    localStorage.setItem('uovt_ign', JSON.stringify(ignoreDB));
-    renderSem(sem); updateDash();
+    localStorage.setItem(batchKey('uovt_ign'), JSON.stringify(ignoreDB));
+    if(input) {
+        const row=input.closest('tr'), select=row.querySelector('select');
+        row.classList.toggle('row-disabled',!current); select.disabled=!current;
+    } else renderSem(sem);
+    updateDash();
 }
 
-function save(sem, code, val) {
+function save(sem, code, val, input) {
     if(!db[deg]) db[deg] = emptySem();
+    rememberGrade(sem,code,db[deg][sem][code]||"",val);
     db[deg][sem][code] = val;
-    localStorage.setItem('uovt_final_db', JSON.stringify(db));
-    renderSem(sem); updateDash(); showToast("Saved");
+    localStorage.setItem(batchKey('uovt_final_db'), JSON.stringify(db));
+    if(input) { input.style.borderColor=val?"var(--primary)":""; input.style.color=val?"var(--primary)":""; } else renderSem(sem);
+    updateDash(); showToast("Saved");
 }
 
 function updateDash() {
     let tCr=0, tPts=0;
+    let earnedGpa=0, earnedNonGpa=0;
     let labs=[], dGpa=[];
     
     // 1. Grade Counters (Specific Grades: A+, A, A-...)
@@ -232,6 +314,12 @@ function updateDash() {
                     sCr += s.cr; 
                 }
 
+                // Earned credits require D or higher; non-GPA credits do not affect GPA.
+                if (Object.hasOwn(pts, g) && pts[g] >= 1 && Number.isFinite(s.cr) && s.cr > 0) {
+                    if (s.t === 'GPA') earnedGpa += s.cr;
+                    else if (s.t === 'NG') earnedNonGpa += s.cr;
+                }
+
                 // Grade Counting (Specific)
                 if(g && counts[g] !== undefined) {
                     counts[g]++;
@@ -239,13 +327,18 @@ function updateDash() {
             }
         });
         const sg = sCr>0 ? (sPts/sCr).toFixed(2) : "0.00";
-        document.getElementById(`sgpa-${sem}`).innerText = `SGPA: ${sg}`;
+        const sgLabel=document.getElementById(`sgpa-${sem}`); if(sgLabel) sgLabel.innerText = `SGPA: ${sg}`;
         if(sCr>0) { tCr+=sCr; tPts+=sPts; labs.push(sem.toUpperCase()); dGpa.push(sg); }
     });
 
     const fg = tCr>0 ? (tPts/tCr).toFixed(2) : "0.00";
     document.getElementById('d-gpa').innerText = fg;
+    // Keep the original attempted GPA credit value for the unchanged PDF report.
     document.getElementById('d-cred').innerText = tCr;
+    const earnedTotal = earnedGpa + earnedNonGpa;
+    document.getElementById('d-earned').innerText = earnedTotal;
+    document.getElementById('d-earned-gpa').innerText = earnedGpa;
+    document.getElementById('d-earned-ng').innerText = earnedNonGpa;
 
     const cls = document.getElementById('d-class');
     const tar = document.getElementById('d-target');
@@ -256,13 +349,41 @@ function updateDash() {
     else if(fg>=2.0) { cls.innerText="Pass"; cls.style.color="#4b5563"; tar.innerText="Next: 2.70"; }
     else { cls.innerText="Incomplete"; cls.style.color="#dc2626"; tar.innerText="Pass: 2.00"; }
 
-    // 2. Update Charts
-    if(c1) c1.destroy();
-    const color = deg==='network'?'#059669':(deg==='multimedia'?'#db2777':'#2563eb');
-    c1 = new Chart(document.getElementById('gpaChart'), { type:'line', data:{labels:labs, datasets:[{label:'GPA', data:dGpa, borderColor:color, tension:0.4, fill:true, backgroundColor:color+'22'}]}, options:{responsive:true,maintainAspectRatio:false} });
+    // Credit target and semester analytics (not a graduation eligibility decision).
+    const pct=Math.min(100,earnedTotal/180*100);
+    const gpaWidth=Math.min(100,earnedGpa/180*100);
+    document.getElementById('progress-percent').innerText=pct.toFixed(1).replace(/\.0$/,'')+'%';
+    document.getElementById('progress-remaining').innerText=Math.max(0,180-earnedTotal)+' credits remaining';
+    document.getElementById('progress-gpa').style.width=gpaWidth+'%';
+    document.getElementById('progress-ng').style.width=Math.min(100-gpaWidth,earnedNonGpa/180*100)+'%';
+    document.querySelector('.progress-track')?.setAttribute('aria-valuenow',String(Math.min(180,earnedTotal)));
+    const best=dGpa.length?dGpa.reduce((b,v,i)=>Number(v)>Number(dGpa[b])?i:b,0):-1;
+    document.getElementById('best-sem').innerText=best<0?'—':labs[best].replace('SEM','Semester ');
+    document.getElementById('best-gpa').innerText=best<0?'No grades yet':dGpa[best]+' SGPA';
+    const last=dGpa.length-1;
+    document.getElementById('latest-gpa').innerText=last<0?'—':dGpa[last];
+    document.getElementById('latest-sem').innerText=last<0?'No grades yet':labs[last].replace('SEM','Semester ');
+    const delta=last>0?Number(dGpa[last])-Number(dGpa[last-1]):null;
+    const change=document.getElementById('gpa-change');
+    change.innerText=delta===null?'—':(delta>0?'+':'')+delta.toFixed(2);
+    change.dataset.direction=delta===null?'neutral':delta>0?'up':delta<0?'down':'neutral';
+    document.getElementById('gpa-comparison').innerText=delta===null?'Enter two semesters to compare':labs[last-1]+' → '+labs[last];
 
-    if(c2) c2.destroy();
-    c2 = new Chart(document.getElementById('credChart'), { type:'doughnut', data:{labels:['Done','Left'], datasets:[{data:[tCr, 167-tCr], backgroundColor:[color, '#e2e8f0']}]}, options:{responsive:true,maintainAspectRatio:false, cutout:'70%'} });
+    // Only draw charts when visible; reuse Chart.js instances, no animation on edits.
+    if (activeView==='dash' && typeof Chart!=='undefined') {
+        const dark=document.body.hasAttribute('data-theme');
+        const customAccent=localStorage.getItem('uovt_accent');
+        const color=customAccent&&customAccent!=='degree'&&Object.hasOwn(accents,customAccent)?(dark?darkAccents[customAccent]:accents[customAccent]):deg==='network'?(dark?'#34d399':'#059669'):deg==='multimedia'?(dark?'#f472b6':'#db2777'):(dark?'#60a5fa':'#2563eb');
+        const ink=dark?'#a5b4c8':'#64748b', grid=dark?'rgba(255,255,255,.09)':'rgba(15,23,42,.08)';
+        const line={labels:labs,datasets:[{label:'GPA',data:dGpa.map(Number),borderColor:color,tension:.3,fill:true,backgroundColor:color+'16',pointRadius:4,borderWidth:2}]};
+        const doughnut={labels:['GPA earned','Non-GPA earned','Left to 180'],datasets:[{data:[earnedGpa,earnedNonGpa,Math.max(0,180-earnedTotal)],backgroundColor:[color,'#14b8a6',dark?'#334155':'#e2e8f0'],borderWidth:0}]};
+        const opts={responsive:true,maintainAspectRatio:false,animation:window.matchMedia('(prefers-reduced-motion: reduce)').matches?false:{duration:380,easing:'easeOutQuart'},plugins:{legend:{labels:{color:ink,usePointStyle:true,boxWidth:8}}}};
+        const axes={y:{min:0,max:4,ticks:{color:ink,stepSize:1},grid:{color:grid}},x:{ticks:{color:ink},grid:{display:false}}};
+        if(!c1) c1=new Chart(document.getElementById('gpaChart'),{type:'line',data:line,options:{...opts,scales:axes}});
+        else {c1.data=line;c1.options.plugins.legend.labels.color=ink;c1.options.scales=axes;c1.update('none');}
+        if(!c2) c2=new Chart(document.getElementById('credChart'),{type:'doughnut',data:doughnut,options:{...opts,cutout:'76%'}});
+        else {c2.data=doughnut;c2.options.plugins.legend.labels.color=ink;c2.update('none');}
+    }
 
     // 3. Update Grade Legend (Specific +, - support)
     const legendEl = document.getElementById('grade-legend');
@@ -284,6 +405,8 @@ function updateDash() {
         
         legendEl.innerHTML = html;
     }
+    refreshUndo();
+    renderAcademic();
 }
 
 // PDF GENERATION
@@ -434,20 +557,23 @@ html += `
 function saveProfile() {
     const p = { name: document.getElementById('profName').value, index: document.getElementById('profIndex').value };
     localStorage.setItem('uovt_prof', JSON.stringify(p));
+    welcome();
     showToast("Profile Updated");
 }
 
 function resetSem(sem) {
-    if(confirm(`Reset ${sem}?`)) { db[deg][sem] = {}; localStorage.setItem('uovt_final_db', JSON.stringify(db)); renderSem(sem); updateDash(); }
+    if(confirm(`Reset ${sem}?`)) { undoStacks.delete(scope()); db[deg][sem] = {}; localStorage.setItem(batchKey('uovt_final_db'), JSON.stringify(db)); renderSem(sem); updateDash(); }
 }
 
 function resetAll() { if(confirm("Factory Reset?")) { localStorage.clear(); location.reload(); } }
 // IMPORTANT: Updated Export/Import to include Custom Subjects
 function exportData() { 
     const backup = {
+        batch: batch,
         db: db,
         custom: customDB, // Save custom subjects too
-        ign: ignoreDB
+        ign: ignoreDB,
+        repeats: readRepeats()
     };
     const a = document.createElement('a'); 
     a.href = "data:text/json;charset=utf-8,"+encodeURIComponent(JSON.stringify(backup)); 
@@ -460,6 +586,9 @@ function importData(inp) {
     r.onload=e=>{ 
         try{ 
             const data = JSON.parse(e.target.result);
+            if ((data.batch && batchOptions.includes(data.batch) && (data.batch !== batch) && (isJunior() || ['24/25','25/26'].includes(data.batch))) || (!data.batch && isJunior())) {
+                alert('This backup belongs to another curriculum/batch. Select the matching batch first.'); return;
+            }
             // Handle both old and new backup formats
             if(data.db) {
                 db = data.db;
@@ -470,10 +599,12 @@ function importData(inp) {
                 db = data;
             }
             
-            localStorage.setItem('uovt_final_db', JSON.stringify(db)); 
-            localStorage.setItem('uovt_custom', JSON.stringify(customDB)); 
-            localStorage.setItem('uovt_ign', JSON.stringify(ignoreDB)); 
+            localStorage.setItem(batchKey('uovt_final_db'), JSON.stringify(db));
+            localStorage.setItem(batchKey('uovt_custom'), JSON.stringify(customDB));
+            localStorage.setItem(batchKey('uovt_ign'), JSON.stringify(ignoreDB));
             
+            if(data.repeats && typeof data.repeats==="object")localStorage.setItem(batchKey("uovt_repeats"),JSON.stringify(data.repeats));
+            undoStacks.clear(); simulations.clear();
             renderAll(); 
             showToast("Restored!");
         }catch(e){alert('Error loading file');} 
@@ -483,7 +614,7 @@ function importData(inp) {
 
 function calcTarget() { 
     const tg = parseFloat(document.getElementById('tGPA').value);
-    if(!tg) return;
+    if(!Number.isFinite(tg)||tg<0||tg>4){document.getElementById("calcRes").innerText="Enter a GPA from 0 to 4";return;}
     let cP=0, cC=0, rC=0;
     Object.keys(curric[deg]).forEach(sm=>{ 
         // UPDATE: Use getAllSubjects here too
@@ -497,14 +628,19 @@ function calcTarget() {
         }) 
     });
     const req = ((tg*(cC+rC))-cP)/rC;
-    document.getElementById('calcRes').innerText = rC===0 ? "Done!" : (req>4 ? "Impossible" : (req<0 ? "Done!" : `Need Avg: ${req.toFixed(2)}`));
+    document.getElementById('calcRes').innerText = rC===0 ? (cC && cP/cC>=tg?"Target achieved":"No remaining ungraded GPA credits") : (req>4 ? "Impossible" : (req<0 ? "Done!" : `Need Avg: ${req.toFixed(2)}`));
 }
 
 function nav(id, btn) {
+    activeView=id;
     document.querySelectorAll('.view-section').forEach(e=>e.classList.remove('active')); document.getElementById(id).classList.add('active');
     document.querySelectorAll('.nav-item').forEach(e=>e.classList.remove('active')); btn.classList.add('active');
-    document.getElementById('pageTitle').innerText = btn.innerText;
-    if(window.innerWidth<=768) toggleMenu();
+    document.querySelectorAll('[data-nav]').forEach(e=>e.classList.toggle('active',e.dataset.nav===id));
+    document.getElementById('pageTitle').innerText = ({dash:'Dashboard',year1:'Year 1',year2:'Year 2',year3:'Year 3',academic:'Academic Tools',tools:'Tools & Settings'})[id];
+    if(document.getElementById("sidebar").classList.contains("open")) toggleMenu();
+    document.querySelector(".scroll-content").scrollTop = 0;
+    renderActiveYear();
+    updateDash();
 }
 
 function toggleMenu() { 
@@ -519,34 +655,9 @@ function toggleMenu() {
     }
 }
 
-function toggleTheme() { 
-    const isDark = document.body.hasAttribute('data-theme');
-    
-    if (isDark) {
-        document.body.removeAttribute('data-theme');
-        localStorage.setItem('uovt_theme', 'light');
-    } else {
-        document.body.setAttribute('data-theme', 'dark');
-        localStorage.setItem('uovt_theme', 'dark');
-    }
-    
-    // Chart Colors Update කිරීම (Dark mode නම් සුදු අකුරු, නැත්නම් කළු)
-    updateDash(); 
-    
-    // Chart.js text color change fix
-    Chart.defaults.color = isDark ? '#64748b' : '#94a3b8'; 
-    Chart.defaults.borderColor = isDark ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.1)';
-}
+function toggleTheme() { setTheme(document.body.hasAttribute('data-theme')?'light':'dark'); }
+function showToast(m) { const t=document.getElementById('toast'); t.innerText=m; t.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),1500); }
 
-// Page එක Load වෙද්දි කලින් තිබ්බ Theme එක ගන්න මේ කෑල්ල init() function එක ඇතුලට දාන්න
-// (init function එකේ මුලටම දාන්න)
-/*
-    if(localStorage.getItem('uovt_theme') === 'dark') {
-        document.body.setAttribute('data-theme', 'dark');
-        Chart.defaults.color = '#94a3b8';
-    }
-*/
-function showToast(m) { const t=document.getElementById('toast'); t.innerText=m; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2000); }
-
+window.addEventListener("beforeprint",()=>{Object.keys(curric[deg]).forEach(sem=>{if(!rendered.has(sem))renderSem(sem);});updateDash();});
 init();
 

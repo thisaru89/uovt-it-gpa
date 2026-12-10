@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>UOVT IT Faculty Result Manager</title>
-    <meta property="og:title" content="UOVT IT Result Manager 🎓">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>UOVT FICT Result Manager</title>
+    <meta property="og:title" content="UOVT FICT Result Manager 🎓">
     <meta property="og:description" content="Calculate GPA, SGPA & Check Class instantly for Software, Network & Multimedia Degrees. Download PDF Transcripts & more!">
     <meta property="og:image" content="https://uovt-it-gpa.vercel.app/">
     <meta property="og:url" content="https://uovt-it-gpa.vercel.app/">
@@ -13,16 +13,17 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://uovt-it-gpa.vercel.app/thumbnail.jpg">
     
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <script defer src="https://unpkg.com/@phosphor-icons/web"></script>
     
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     
     <link rel="stylesheet" href="style.css">
 
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#2563eb">
+    <link rel="icon" type="image/png" href="icon-192.png">
     <link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body>
@@ -83,11 +84,19 @@
 </div>
 
     <aside class="sidebar" id="sidebar">
-        <div class="brand"><span id="brand-text">UOVT Result Manager </span></div>
+        <div class="brand"><img class="brand-icon" src="icon-192.png" alt="UOVT FICT Result Manager logo" width="64" height="64"><span id="brand-text">UOVT FICT Result Manager</span></div>
         <button class="close-sidebar-btn" onclick="toggleMenu()"><i class="ph ph-x"></i></button>
 
         <div class="degree-selector">
-            <label>DEGREE PROGRAM</label>
+            <label for="batchSelect">ACADEMIC BATCH</label>
+            <select id="batchSelect" onchange="switchBatch()">
+                <option value="21/22">2021/22</option>
+                <option value="22/23">2022/23</option>
+                <option value="23/24" selected>2023/24</option>
+                <option value="24/25">2024/25</option>
+                <option value="25/26">2025/26</option>
+            </select>
+            <label for="degSelect">DEGREE PROGRAM</label>
             <select id="degSelect" onchange="switchDegree()">
                 <option value="software">Software Technology</option>
                 <option value="network">Network Technology</option>
@@ -95,11 +104,12 @@
             </select>
         </div>
 
-        <div class="nav-item active" onclick="nav('dash', this)"><i class="ph ph-chart-pie-slice"></i> Dashboard</div>
-        <div class="nav-item" onclick="nav('year1', this)"><i class="ph ph-number-one"></i> Year 1</div>
-        <div class="nav-item" onclick="nav('year2', this)"><i class="ph ph-number-two"></i> Year 2</div>
-        <div class="nav-item" onclick="nav('year3', this)"><i class="ph ph-number-three"></i> Year 3</div>
-        <div class="nav-item" onclick="nav('tools', this)"><i class="ph ph-wrench"></i> Tools & Settings</div>
+        <div class="nav-item active" data-nav="dash" onclick="nav('dash', this)"><i class="ph ph-chart-pie-slice"></i> Dashboard</div>
+        <div class="nav-item" data-nav="year1" onclick="nav('year1', this)"><i class="ph ph-number-one"></i> Year 1</div>
+        <div class="nav-item" data-nav="year2" onclick="nav('year2', this)"><i class="ph ph-number-two"></i> Year 2</div>
+        <div class="nav-item" data-nav="year3" onclick="nav('year3', this)"><i class="ph ph-number-three"></i> Year 3</div>
+        <div class="nav-item" data-nav="academic" onclick="nav('academic',this)"><i class="ph ph-brain"></i> Academic Tools</div>
+        <div class="nav-item" data-nav="tools" onclick="nav('tools', this)"><i class="ph ph-wrench"></i> Tools & Settings</div>
 
         <div class="profile-section">
             <div class="lbl">STUDENT PROFILE</div>
@@ -116,36 +126,50 @@
         <header class="header">
             <div class="header-left">
                 <button class="menu-btn" onclick="toggleMenu()"><i class="ph ph-list"></i></button>
-                <h2 id="pageTitle">Dashboard</h2>
+                <img class="mobile-brand-icon" src="icon-192.png" alt="" width="32" height="32"><div><h2 id="pageTitle">Dashboard</h2><div id="batch-display" class="batch-caption">23/24 · Legacy curriculum</div></div>
             </div>
             <div class="header-right">
-                <button class="btn-icon" onclick="toggleTheme()"><i class="ph ph-moon"></i></button>
+                <button class="btn-icon theme-button" id="themeToggle" aria-label="Toggle light and dark theme" onclick="toggleTheme()"><i class="ph ph-moon"></i></button>
+                <button id="undoGrade" class="btn-icon" onclick="undoGrade()" disabled aria-label="Undo last grade change" title="Undo last grade change"><i class="ph ph-arrow-u-up-left"></i></button>
                 <button class="btn-primary" onclick="openExportModal()">Export PDF</button>
             </div>
         </header>
 
         <div class="scroll-content">
             <section id="dash" class="view-section active">
-                <div class="stats-grid">
+                <div class="dashboard-intro"><div><span class="eyebrow">ACADEMIC OVERVIEW</span><h1 id="welcomeTitle">Your academic progress</h1></div><span class="overview-tag"><i class="ph ph-shield-check"></i> Personal result tracker</span></div>
+                <div class="stats-grid metrics">
                     <div class="glass-card">
-                        <div class="stat-lbl">Overall GPA</div>
+                        <div class="metric-heading"><span class="stat-lbl">Overall GPA</span><i class="ph ph-graduation-cap"></i></div>
                         <div class="stat-val" id="d-gpa">0.00</div>
                         <div id="d-class" class="stat-sub">Incomplete</div>
                     </div>
                     <div class="glass-card">
-                        <div class="stat-lbl">Credits (Active)</div>
-                        <div class="stat-val" id="d-cred">0</div>
-                        <div class="stat-desc">Calculated from checked subjects</div>
+                        <div class="metric-heading"><span class="stat-lbl">Earned Credits</span><i class="ph ph-books"></i></div>
+                        <div class="stat-val"><span id="d-earned">0</span><span class="stat-desc" style="font-size:0.9rem; font-weight:500;"> / 180</span></div>
+                        <div class="stat-desc">GPA: <strong id="d-earned-gpa">0</strong> &nbsp;·&nbsp; Non-GPA: <strong id="d-earned-ng">0</strong></div>
+                        <span id="d-cred" hidden>0</span>
                     </div>
                     <div class="glass-card">
-                        <div class="stat-lbl">Next Goal</div>
+                        <div class="metric-heading"><span class="stat-lbl">Next Goal</span><i class="ph ph-target"></i></div>
                         <div class="stat-val" id="d-target">...</div>
                         <div class="stat-desc">Requirement</div>
                     </div>
                 </div>
+                <div class="dashboard-summary"><div class="glass-card progress-card">
+                    <div class="progress-heading"><div><span class="eyebrow">GRADUATION PROGRESS</span><h3><span id="progress-percent">0%</span> of credit target</h3></div><span class="progress-remaining" id="progress-remaining">180 credits remaining</span></div>
+                    <div class="progress-track" role="progressbar" aria-label="Credits earned toward 180" aria-valuemin="0" aria-valuemax="180" aria-valuenow="0"><div id="progress-gpa"></div><div id="progress-ng"></div></div>
+                    <div class="progress-key"><span><i class="key-gpa"></i> GPA credits</span><span><i class="key-ng"></i> Non-GPA credits</span><span>180 credit minimum · other graduation rules apply</span></div>
+                </div>
+                <div class="analytics-strip">
+                    <div class="glass-card"><span class="stat-lbl">Best semester</span><strong id="best-sem">—</strong><span class="stat-desc" id="best-gpa">No grades yet</span></div>
+                    <div class="glass-card"><span class="stat-lbl">Latest semester</span><strong id="latest-gpa">—</strong><span class="stat-desc" id="latest-sem">No grades yet</span></div>
+                    <div class="glass-card"><span class="stat-lbl">GPA change</span><strong id="gpa-change">—</strong><span class="stat-desc" id="gpa-comparison">Enter two semesters to compare</span></div>
+                </div>
+                </div>
                 <div class="stats-grid charts-area">
-                    <div class="glass-card chart-card"><canvas id="gpaChart"></canvas></div>
-                    <div class="glass-card chart-card" style="display:flex; flex-direction:column;">
+                    <div class="glass-card chart-card"><h3 class="chart-title"><span>Semester GPA</span><span class="chart-kicker">0–4 scale</span></h3><div class="chart-canvas"><canvas id="gpaChart"></canvas></div></div>
+                    <div class="glass-card chart-card" style="display:flex; flex-direction:column;"><h3 class="chart-title"><span>Credit progress</span><span class="chart-kicker">180 target</span></h3>
     <div style="flex:1; position:relative; min-height: 0;">
         <canvas id="credChart"></canvas>
     </div>
@@ -159,7 +183,20 @@
             <section id="year2" class="view-section"><div id="cont-sem3"></div><div id="cont-sem4" class="mt-20"></div></section>
             <section id="year3" class="view-section"><div id="cont-sem5"></div><div id="cont-sem6" class="mt-20"></div></section>
 
+            <section id="academic" class="view-section">
+                <div class="tools-intro"><span class="eyebrow">SMART ACADEMIC TOOLS</span><h1>Plan your next step</h1><p>Explore your performance without changing your actual academic records.</p></div>
+                <div class="academic-grid">
+                    <article class="glass-card academic-card"><h3><i class="ph ph-calculator"></i> GPA What-if Simulator</h3><p class="tool-note">Predict grades for ungraded GPA modules. Your saved results stay unchanged.</p>
+                    <div class="sim-metrics"><div><small>Current GPA</small><strong id="simCurrent">—</strong></div><div><small>Predicted GPA</small><strong id="simPredicted">—</strong></div></div><p id="simCount" class="tool-note"></p>
+                    <div id="simList" class="tool-list"></div><button class="btn-icon full-width mt-20" onclick="clearSimulation()">Clear predictions</button></article>
+                    <article class="glass-card academic-card"><h3><i class="ph ph-graduation-cap"></i> Graduation requirements</h3><p id="eligibilitySummary" class="tool-note"></p><ul id="eligibilityList" class="eligibility-list"></ul><p class="tool-note">Unofficial checklist based on the supplied handbooks. Custom modules are excluded until verified; registration, exemptions and other mandatory requirements must be confirmed by the university.</p></article>
+                    <article class="glass-card academic-card"><h3><i class="ph ph-grid-four"></i> Academic heatmap</h3><div id="heatmap"></div><p class="tool-note" id="heatDetail" aria-live="polite"></p><div class="heat-legend"><span>High grades</span><span>Low / failed</span><span>— Ungraded · × Excluded</span></div></article>
+                    <article class="glass-card academic-card"><h3><i class="ph ph-arrow-clockwise"></i> Repeat records</h3><p class="tool-note">Track repeat results separately. They do not automatically replace original grades or change GPA; confirm final approved grade with the university.</p><div id="repeatList" class="tool-list"></div></article>
+                    <article class="glass-card academic-card wide-tool"><h3><i class="ph ph-magnifying-glass"></i> Subject search</h3><div class="search-controls"><input id="moduleSearch" type="search" placeholder="Search module name or code" aria-label="Search modules" oninput="renderSearch(moduleRows())"><select id="moduleFilter" aria-label="Filter modules" onchange="renderSearch(moduleRows())"><option value="all">All modules</option><option value="GPA">GPA</option><option value="NG">Non-GPA</option><option value="failed">Failed</option><option value="ungraded">Ungraded</option></select></div><p id="searchCount" class="tool-note"></p><div id="searchResults" class="tool-list"></div></article>
+                </div>
+            </section>
             <section id="tools" class="view-section">
+                <div class="glass-card appearance-card"><h3 class="card-title">Appearance</h3><label for="themeSelect" class="lbl">Color theme</label><select id="themeSelect" onchange="setTheme(this.value)"><option value="system">System default</option><option value="light">Light</option><option value="dark">Dark</option></select><label for="accentSelect" class="lbl">Accent color</label><select id="accentSelect" onchange="setAccent(this.value)"><option value="degree">Degree default</option><option value="blue">Ocean blue</option><option value="violet">Violet</option><option value="teal">Teal</option><option value="rose">Rose</option><option value="slate">Slate</option></select><button class="btn-icon" onclick="showOnboarding()">Open setup guide</button></div>
                 <div class="stats-grid">
                     <div class="glass-card">
                         <h3 class="card-title text-primary">💾 Backup Data</h3>
@@ -184,7 +221,23 @@
         </div>
     </div>
 
-    <script src="script.js"></script>
+    <nav class="mobile-nav" aria-label="Main navigation">
+        <button data-nav="dash" class="active" onclick="nav('dash',this)"><i class="ph ph-chart-pie-slice"></i>Home</button>
+        <button data-nav="year1" onclick="nav('year1',this)"><i class="ph ph-number-one"></i>Year 1</button>
+        <button data-nav="year2" onclick="nav('year2',this)"><i class="ph ph-number-two"></i>Year 2</button>
+        <button data-nav="year3" onclick="nav('year3',this)"><i class="ph ph-number-three"></i>Year 3</button>
+        <button data-nav="academic" onclick="nav('academic',this)"><i class="ph ph-brain"></i>Study</button>
+        <button data-nav="tools" onclick="nav('tools',this)"><i class="ph ph-wrench"></i>Tools</button>
+    </nav>
+    <dialog id="onboard" class="onboard-dialog" oncancel="localStorage.setItem('uovt_onboarded','1')">
+        <div class="onboard-icon"><i class="ph ph-graduation-cap"></i></div><span class="eyebrow">ACADEMIC WORKSPACE</span><h2>Welcome to UoVT FICT Result Manager</h2><p>Choose your batch and degree. Your modules will be loaded automatically; results stay on this device.</p>
+        <label for="onboardBatch">Academic batch</label><select id="onboardBatch" onchange="syncOnboardDegrees()"><option value="21/22">2021/22</option><option value="22/23">2022/23</option><option value="23/24">2023/24</option><option value="24/25">2024/25</option><option value="25/26">2025/26</option></select>
+        <label for="onboardDegree">Degree program</label><select id="onboardDegree"></select><button class="btn-primary full-width" onclick="finishOnboard()">Get started</button><button class="btn-icon full-width" onclick="skipOnboard()">Skip for now</button>
+    </dialog>
+    <script defer src="junior.js"></script>
+    <script defer src="legacy-categories.js"></script>
+    <script defer src="academic.js"></script>
+    <script defer src="script.js"></script>
     <script>
     if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
